@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d17">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="星諭塔羅 Astral Arcana — 手機優先的偉特塔羅占卜應用，支援問題範疇設定、多款經典牌陣、線上自動抽牌與實體自抽選牌深度分析。">
+  <title>星諭塔羅 · Astral Arcana</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%230b0d17'/%3E%3Ccircle cx='32' cy='32' r='24' fill='none' stroke='%23d8b46c' stroke-width='2'/%3E%3Cpath d='M32 10 L36 28 L54 32 L36 36 L32 54 L28 36 L10 32 L28 28 Z' fill='%23f4dca0'/%3E%3C/svg%3E">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <!-- Ambient Starfield Backdrop -->
+  <div class="cosmos-backdrop" aria-hidden="true">
+    <div class="cosmos-nebula cosmos-nebula--top"></div>
+    <div class="cosmos-nebula cosmos-nebula--bottom"></div>
+    <canvas id="starfieldCanvas" class="cosmos-canvas"></canvas>
+  </div>
+
+  <!-- Mobile-First App Shell -->
+  <div class="app-shell" id="appShell">
+    <!-- Sticky Top Header -->
+    <header class="app-header">
+      <div class="header-row">
+        <button type="button" class="brand-btn" id="brandHomeBtn" aria-label="回到占卜首頁">
+          <span class="brand-sigil" aria-hidden="true">✦</span>
+          <span class="brand-text">
+            <span class="brand-title">星諭塔羅</span>
+            <span class="brand-sub">ASTRAL ARCANA</span>
+          </span>
+        </button>
+        <div class="header-actions">
+          <button type="button" class="icon-btn" id="openHistoryBtn" aria-label="占卜紀錄" title="占卜紀錄">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/>
+              <polyline points="12 7 12 12 15.5 14"/>
+            </svg>
+            <span class="icon-badge" id="historyCountBadge" hidden>0</span>
+          </button>
+          <button type="button" class="icon-btn" id="openSettingsBtn" aria-label="設定" title="設定">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4-Step Progress Bar -->
+      <nav class="stepper" id="stepperNav" aria-label="占卜步驟">
+        <button type="button" class="step-pill is-active" data-step="1">
+          <span class="step-num">1</span>
+          <span class="step-label">提問</span>
+        </button>
+        <span class="step-line" aria-hidden="true"></span>
+        <button type="button" class="step-pill" data-step="2">
+          <span class="step-num">2</span>
+          <span class="step-label">牌陣</span>
+        </button>
+        <span class="step-line" aria-hidden="true"></span>
+        <button type="button" class="step-pill" data-step="3">
+          <span class="step-num">3</span>
+          <span class="step-label">抽牌</span>
+        </button>
+        <span class="step-line" aria-hidden="true"></span>
+        <button type="button" class="step-pill" data-step="4">
+          <span class="step-num">4</span>
+          <span class="step-label">解析</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Main Scrollable Viewport -->
+    <main class="app-main" id="appMain">
+      <!-- ==================== STEP 1: QUESTION & CATEGORY ==================== -->
+      <section class="view-section is-active" id="step1View" data-step-view="1">
+        <div class="hero-intro">
+          <p class="eyebrow">SILENCE &amp; INTENTION</p>
+          <h1 class="hero-title">靜心聚焦你的問題</h1>
+          <p class="hero-subtitle">選擇本次占卜的範疇，寫下你想探索的具體疑惑，讓 78 張偉特塔羅為你映照當下能量與指引。</p>
+        </div>
+
+        <div class="card-panel">
+          <div class="panel-header">
+            <h2 class="panel-title">1. 選擇問題範疇</h2>
+            <span class="panel-hint" id="selectedCatHint">愛情與感情</span>
+          </div>
+          <div class="category-grid" id="categoryGrid" role="radiogroup" aria-label="問題範疇"></div>
+        </div>
+
+        <div class="card-panel">
+          <div class="panel-header">
+            <h2 class="panel-title">2. 填寫具體問題</h2>
+            <span class="char-count" id="questionCharCount">0 / 180</span>
+          </div>
+          <div class="field-wrap">
+            <textarea
+              id="questionInput"
+              class="text-area"
+              rows="3"
+              maxlength="180"
+              placeholder="例如：我和目前對象未來三個月的發展如何？或我現在適合轉職嗎？（留空則進行整體能量指引）"
+            ></textarea>
+            <button type="button" class="clear-field-btn" id="clearQuestionBtn" hidden aria-label="清除問題">✕</button>
+          </div>
+          <div class="sample-wrap">
+            <div class="sample-label">
+              <span>✧ 靈感範本（點擊帶入）</span>
+            </div>
+            <div class="sample-chips" id="sampleChips"></div>
+          </div>
+        </div>
+
+        <div class="card-panel compact-panel">
+          <label class="toggle-row" for="includeReversedToggle">
+            <span class="toggle-info">
+              <span class="toggle-title">啟用逆位牌解析</span>
+              <span class="toggle-desc">線上抽牌時將隨機出現正位與逆位，呈現更細膩的內在提醒</span>
+            </span>
+            <span class="switch">
+              <input type="checkbox" id="includeReversedToggle" checked>
+              <span class="switch-track"></span>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 2: SPREAD & DRAW MODE ==================== -->
+      <section class="view-section" id="step2View" data-step-view="2" hidden>
+        <div class="section-heading">
+          <p class="eyebrow">SPREAD &amp; RITUAL</p>
+          <h2 class="section-title">選擇抽牌方式與牌陣</h2>
+          <p class="section-desc">可使用線上互動／自動抽牌，或使用手邊實體塔羅抽完後再依序錄入牌面。</p>
+        </div>
+
+        <!-- Draw Mode Switcher -->
+        <div class="card-panel">
+          <div class="panel-header">
+            <h3 class="panel-title">抽牌方式</h3>
+          </div>
+          <div class="mode-grid" role="radiogroup" aria-label="抽牌方式">
+            <button type="button" class="mode-card is-selected" data-draw-mode="auto" aria-pressed="true">
+              <span class="mode-icon" aria-hidden="true">✦</span>
+              <span class="mode-name">線上抽牌 / 自動抽</span>
+              <span class="mode-desc">線上洗牌後直覺點選，或一鍵自動抽取完整牌陣</span>
+            </button>
+            <button type="button" class="mode-card" data-draw-mode="manual" aria-pressed="false">
+              <span class="mode-icon" aria-hidden="true">◈</span>
+              <span class="mode-name">實體自抽後選牌</span>
+              <span class="mode-desc">先用自己的實體塔羅抽牌，再快速搜尋選擇抽到的牌</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Spread List -->
+        <div class="panel-header standalone-header">
+          <h3 class="panel-title">選擇塔羅牌陣</h3>
+          <span class="panel-hint">共 6 款牌陣</span>
+        </div>
+        <div class="spread-list" id="spreadList"></div>
+
+        <!-- Conditional Option A / B Inputs for Choice Spread -->
+        <div class="card-panel" id="choiceOptionsPanel" hidden>
+          <div class="panel-header">
+            <h3 class="panel-title">自訂兩個抉擇方案（選填）</h3>
+            <span class="panel-hint">讓解析更貼合你的選擇</span>
+          </div>
+          <div class="choice-inputs">
+            <div class="input-group">
+              <label class="input-label" for="optionAInput">方案 A 名稱</label>
+              <input type="text" id="optionAInput" class="text-input" maxlength="24" placeholder="例如：留在現職">
+            </div>
+            <div class="input-group">
+              <label class="input-label" for="optionBInput">方案 B 名稱</label>
+              <input type="text" id="optionBInput" class="text-input" maxlength="24" placeholder="例如：接受新工作">
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 3: DRAW OR MANUAL INPUT ==================== -->
+      <section class="view-section" id="step3View" data-step-view="3" hidden>
+        <!-- Question Context Banner -->
+        <div class="context-ribbon" id="drawContextRibbon"></div>
+
+        <!-- Quick Mode Switch Pill -->
+        <div class="inline-mode-bar">
+          <span class="inline-mode-label" id="drawModeLabel">線上互動抽牌</span>
+          <button type="button" class="ghost-pill-btn" id="switchDrawModeBtn">切換為實體自抽</button>
+        </div>
+
+        <!-- ===== MODE A: DIGITAL / AUTO DRAW STAGE ===== -->
+        <div id="autoDrawStage">
+          <div class="ritual-banner" id="ritualBanner">
+            <div class="ritual-status" id="ritualStatus">請深呼吸聚焦問題，從下方牌堆直覺抽取第 1 張牌</div>
+            <div class="ritual-sub" id="ritualSub">位置 1：核心指引</div>
+          </div>
+
+          <!-- Drawn Slots Tray -->
+          <div class="slots-tray" id="autoSlotsTray"></div>
+
+          <!-- Interactive Card Deck Fan / Ribbon -->
+          <div class="deck-stage" id="deckStage">
+            <div class="deck-toolbar">
+              <button type="button" class="tool-chip" id="shuffleDeckBtn">
+                <span aria-hidden="true">↻</span> 重新洗牌
+              </button>
+              <button type="button" class="tool-chip tool-chip--gold" id="autoDrawAllBtn">
+                <span aria-hidden="true">✦</span> 一鍵自動抽完
+              </button>
+            </div>
+            <div class="deck-scroll-hint">← 左右滑動牌列，輕觸直覺感應的牌 →</div>
+            <div class="deck-ribbon" id="deckRibbon" aria-label="78張塔羅牌堆"></div>
+          </div>
+
+          <!-- Reveal Action Panel (shown once all slots picked) -->
+          <div class="reveal-bar" id="revealBar" hidden>
+            <button type="button" class="secondary-btn" id="revealAllBtn">全部翻開牌面</button>
+            <button type="button" class="ghost-btn" id="redrawAllBtn">重新抽牌</button>
+          </div>
+        </div>
+
+        <!-- ===== MODE B: MANUAL / PHYSICAL DECK ENTRY STAGE ===== -->
+        <div id="manualDrawStage" hidden>
+          <div class="ritual-banner">
+            <div class="ritual-status" id="manualStatus">請依序為每個牌位選擇你實體抽出的塔羅牌</div>
+            <div class="ritual-sub">點選任一牌位開啟 78 張完整選牌器，可隨時切換正位／逆位</div>
+          </div>
+
+          <div class="manual-toolbar">
+            <span class="manual-progress" id="manualProgressText">已完成 0 / 3 張</span>
+            <div class="manual-toolbar-btns">
+              <button type="button" class="tool-chip" id="manualClearAllBtn">清空重選</button>
+            </div>
+          </div>
+
+          <div class="manual-slots-list" id="manualSlotsList"></div>
+        </div>
+      </section>
+
+      <!-- ==================== STEP 4: ANALYSIS REPORT ==================== -->
+      <section class="view-section" id="step4View" data-step-view="4" hidden>
+        <div id="analysisContent"></div>
+      </section>
+    </main>
+
+    <!-- Sticky Bottom Action Bar (Thumb Zone) -->
+    <footer class="app-footer" id="appFooter">
+      <button type="button" class="footer-back-btn" id="footerBackBtn" hidden>返回</button>
+      <button type="button" class="primary-cta" id="footerNextBtn">
+        <span id="footerNextLabel">下一步：選擇牌陣</span>
+        <span class="cta-arrow" aria-hidden="true">→</span>
+      </button>
+    </footer>
+  </div>
+
+  <!-- ==================== CEREMONIAL LOADING OVERLAY ==================== -->
+  <div class="loading-overlay" id="loadingOverlay" hidden aria-live="polite">
+    <div class="loading-sigil">
+      <div class="sigil-ring sigil-ring--outer"></div>
+      <div class="sigil-ring sigil-ring--inner"></div>
+      <span class="sigil-star">✦</span>
+    </div>
+    <p class="loading-title">正在連結牌面意象與元素流動…</p>
+    <p class="loading-sub" id="loadingSub">整合大阿爾克那、四元素平衡與牌陣脈絡</p>
+  </div>
+
+  <!-- ==================== MANUAL 78-CARD PICKER BOTTOM SHEET ==================== -->
+  <div class="sheet-backdrop" id="pickerBackdrop" hidden>
+    <div class="bottom-sheet bottom-sheet--tall" id="cardPickerSheet" role="dialog" aria-modal="true" aria-labelledby="pickerSheetTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <p class="sheet-kicker" id="pickerSlotKicker">正在選擇位置 1 / 3</p>
+          <h3 class="sheet-title" id="pickerSheetTitle">選擇你抽出的塔羅牌</h3>
+        </div>
+        <button type="button" class="close-btn" id="closePickerBtn" aria-label="關閉選牌器">✕</button>
+      </div>
+
+      <div class="picker-controls">
+        <!-- Orientation Toggle -->
+        <div class="orientation-bar">
+          <span class="orientation-label">這張牌的方向：</span>
+          <div class="segmented" role="radiogroup" aria-label="牌面正逆位">
+            <button type="button" class="seg-btn is-active" id="pickUprightBtn" data-orient="upright">正位</button>
+            <button type="button" class="seg-btn" id="pickReversedBtn" data-orient="reversed">逆位</button>
+          </div>
+        </div>
+
+        <!-- Search Box -->
+        <div class="search-wrap">
+          <span class="search-icon" aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            id="cardSearchInput"
+            class="search-input"
+            placeholder="搜尋牌名、花色或英文（如：愚者、聖杯三、Ace）"
+            autocomplete="off"
+          >
+          <button type="button" class="search-clear" id="cardSearchClear" hidden aria-label="清除搜尋">✕</button>
+        </div>
+
+        <!-- Suit Filter Tabs -->
+        <div class="suit-tabs" id="suitTabs" role="tablist">
+          <button type="button" class="suit-tab is-active" data-suit="all">全部 78</button>
+          <button type="button" class="suit-tab" data-suit="major">大阿爾克那</button>
+          <button type="button" class="suit-tab" data-suit="wands">權杖</button>
+          <button type="button" class="suit-tab" data-suit="cups">聖杯</button>
+          <button type="button" class="suit-tab" data-suit="swords">寶劍</button>
+          <button type="button" class="suit-tab" data-suit="pentacles">星幣</button>
+        </div>
+      </div>
+
+      <div class="picker-grid-wrap" id="pickerGridWrap">
+        <div class="picker-grid" id="pickerGrid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== FULL CARD INSPECTION MODAL ==================== -->
+  <div class="sheet-backdrop" id="cardModalBackdrop" hidden>
+    <div class="bottom-sheet" id="cardDetailSheet" role="dialog" aria-modal="true" aria-labelledby="cardModalTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <p class="sheet-kicker" id="cardModalKicker">牌面詳情</p>
+          <h3 class="sheet-title" id="cardModalTitle">愚者</h3>
+        </div>
+        <button type="button" class="close-btn" id="closeCardModalBtn" aria-label="關閉詳情">✕</button>
+      </div>
+      <div class="sheet-body" id="cardModalBody"></div>
+    </div>
+  </div>
+
+  <!-- ==================== HISTORY DRAWER SHEET ==================== -->
+  <div class="sheet-backdrop" id="historyBackdrop" hidden>
+    <div class="bottom-sheet bottom-sheet--tall" id="historySheet" role="dialog" aria-modal="true" aria-labelledby="historySheetTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <p class="sheet-kicker">READING ARCHIVE</p>
+          <h3 class="sheet-title" id="historySheetTitle">占卜紀錄</h3>
+        </div>
+        <div class="sheet-header-right">
+          <button type="button" class="text-danger-btn" id="clearHistoryBtn" hidden>清空全部</button>
+          <button type="button" class="close-btn" id="closeHistoryBtn" aria-label="關閉紀錄">✕</button>
+        </div>
+      </div>
+      <div class="sheet-body" id="historyBody"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS DRAWER SHEET ==================== -->
+  <div class="sheet-backdrop" id="settingsBackdrop" hidden>
+    <div class="bottom-sheet" id="settingsSheet" role="dialog" aria-modal="true" aria-labelledby="settingsSheetTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header">
+        <div>
+          <p class="sheet-kicker">PREFERENCES</p>
+          <h3 class="sheet-title" id="settingsSheetTitle">占卜設定</h3>
+        </div>
+        <button type="button" class="close-btn" id="closeSettingsBtn" aria-label="關閉設定">✕</button>
+      </div>
+      <div class="sheet-body settings-body">
+        <div class="settings-group">
+          <label class="toggle-row" for="settingSoundToggle">
+            <span class="toggle-info">
+              <span class="toggle-title">儀式音效（輕柔星鈴）</span>
+              <span class="toggle-desc">洗牌、抽牌與翻牌時播放細緻的合成音律</span>
+            </span>
+            <span class="switch">
+              <input type="checkbox" id="settingSoundToggle" checked>
+              <span class="switch-track"></span>
+            </span>
+          </label>
+        </div>
+
+        <div class="settings-group">
+          <h4 class="settings-heading">進階：AI 客製深度解牌（選配）</h4>
+          <p class="settings-note">
+            本應用內建完整 78 張偉特塔羅與多牌陣分析引擎，無須任何金鑰即可離線使用。
+            若希望在報告頁額外呼叫 AI 撰寫客製化延伸解讀，可在此填入你自己的 API Key（僅儲存在本機瀏覽器）。
+          </p>
+
+          <div class="input-group">
+            <label class="input-label" for="aiProviderSelect">服務提供者</label>
+            <select id="aiProviderSelect" class="text-input">
+              <option value="gemini">Google Gemini API</option>
+              <option value="openai">OpenAI 相容 API</option>
+            </select>
+          </div>
+
+          <div class="input-group" id="aiEndpointGroup" hidden>
+            <label class="input-label" for="aiEndpointInput">API Endpoint</label>
+            <input type="url" id="aiEndpointInput" class="text-input" placeholder="https://api.openai.com/v1/chat/completions">
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="aiModelInput">模型名稱</label>
+            <input type="text" id="aiModelInput" class="text-input" placeholder="gemini-2.5-flash">
+          </div>
+
+          <div class="input-group">
+            <label class="input-label" for="aiApiKeyInput">API Key</label>
+            <input type="password" id="aiApiKeyInput" class="text-input" placeholder="貼上你的 API Key（留空則停用）" autocomplete="off">
+          </div>
+
+          <button type="button" class="secondary-btn full-width" id="saveSettingsBtn">儲存設定</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- Scripts (Classic order for zero-build file:// & HTTP compatibility) -->
+  <script defer src="./js/data-spreads.js"></script>
+  <script defer src="./js/data-cards-major.js"></script>
+  <script defer src="./js/data-cards-minor.js"></script>
+  <script defer src="./js/card-art.js"></script>
+  <script defer src="./js/storage.js"></script>
+  <script defer src="./js/analysis-engine.js"></script>
+  <script defer src="./js/app.js"></script>
+</body>
+</html>

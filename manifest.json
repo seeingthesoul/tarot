@@ -1,0 +1,11 @@
+{
+  "name": "星諭塔羅 · Astral Arcana",
+  "short_name": "星諭塔羅",
+  "description": "手機優先的塔羅牌占卜與深度解析應用，支援線上抽牌與實體自抽輸入。",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b0d17",
+  "theme_color": "#0b0d17",
+  "orientation": "portrait-primary",
+  "lang": "zh-Hant"
+}
