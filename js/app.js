@@ -92,7 +92,7 @@
     spreadId: 'timeflow',
     userManuallyPickedSpread: false,
     drawMode: 'auto', // 'auto' | 'manual'
-    options: { optionA: '', optionB: '' },
+    options: { optionA: '', optionB: '', freeMainCount: 3 },
     deck: [], // shuffled 78 card objects
     deckUsedIndices: {}, // deckIdx -> true
     slots: [], // array of { cardId, reversed, flipped } or null
@@ -108,13 +108,9 @@
     isAutoDrawing: false
   };
 
-  // Cache rendered mini card art for fast 78-card picker rendering
-  const frontSvgCache = {};
+  // Always generate fresh unique SVG <defs> IDs per card instance so hidden steps never break url(#...) gradients
   function getCardFrontSVG(card) {
-    if (!frontSvgCache[card.id]) {
-      frontSvgCache[card.id] = AT.renderCardFrontSVG(card);
-    }
-    return frontSvgCache[card.id];
+    return AT.renderCardFrontSVG(card);
   }
 
   let toastTimer = null;
@@ -137,6 +133,15 @@
     return AT.SPREADS.find(function (s) { return s.id === state.spreadId; }) || AT.SPREADS[0];
   }
 
+  function getActivePositions(spread) {
+    const target = spread || getSelectedSpread();
+    return AT.getSpreadPositions ? AT.getSpreadPositions(target, state.options) : target.positions;
+  }
+
+  function getActiveCardCount(spread) {
+    return getActivePositions(spread).length;
+  }
+
   function getPositionDisplayTitle(spread, pos) {
     if (spread.id === 'choice') {
       const a = state.options.optionA.trim();
@@ -147,6 +152,50 @@
       if (b && pos.role === 'optionB_outcome') return b + '・結果';
     }
     return pos.title;
+  }
+
+  const THEMES = [
+    { id: 'parchment', name: '晨曦羊皮紙', desc: '溫潤米白・暖金柔和', swatch: 'linear-gradient(135deg,#fffaf0 0%,#e5cfa6 100%)', metaColor: '#f5efe4', isLight: true },
+    { id: 'rose', name: '玫瑰星霧', desc: '柔粉珍珠・浪漫清透', swatch: 'linear-gradient(135deg,#fff5f8 0%,#d9a4b8 100%)', metaColor: '#f6edf2', isLight: true },
+    { id: 'dusk', name: '柔霧暮紫', desc: '莫蘭迪紫・靜謐微光', swatch: 'linear-gradient(135deg,#483e70 0%,#26203d 100%)', metaColor: '#242038', isLight: false },
+    { id: 'midnight', name: '星夜曜石', desc: '經典深空・鎏金星辰', swatch: 'linear-gradient(135deg,#1f2342 0%,#0b0d17 100%)', metaColor: '#0b0d17', isLight: false }
+  ];
+
+  function getThemeMeta(themeId) {
+    return THEMES.find(function (t) { return t.id === themeId; }) || THEMES[0];
+  }
+
+  function applyTheme(themeId, persist) {
+    const meta = getThemeMeta(themeId);
+    if (meta.id === 'parchment') {
+      document.documentElement.removeAttribute('data-theme');
+    } else {
+      document.documentElement.setAttribute('data-theme', meta.id);
+    }
+    const metaTag = $('metaThemeColor');
+    if (metaTag) metaTag.setAttribute('content', meta.metaColor);
+    if (persist) {
+      state.settings = AT.Storage.saveSettings({ theme: meta.id });
+    }
+    renderThemePicker();
+  }
+
+  function renderThemePicker() {
+    const grid = $('themePickerGrid');
+    if (!grid) return;
+    const current = (state.settings && state.settings.theme) || 'parchment';
+    grid.innerHTML = THEMES.map(function (t) {
+      const selected = t.id === current;
+      return (
+        '<button type="button" class="theme-card' + (selected ? ' is-selected' : '') + '" data-theme-id="' + t.id + '" role="radio" aria-checked="' + selected + '">' +
+        '<span class="theme-swatch" style="background:' + t.swatch + '"></span>' +
+        '<span class="theme-meta">' +
+        '<span class="theme-name">' + t.name + '</span>' +
+        '<span class="theme-desc">' + t.desc + '</span>' +
+        '</span>' +
+        '</button>'
+      );
+    }).join('');
   }
 
   // ==================== Ambient Starfield Canvas ====================
@@ -182,14 +231,21 @@
 
     function draw(t) {
       ctx.clearRect(0, 0, width, height);
+      const isLight = getThemeMeta(state.settings.theme).isLight;
       for (let i = 0; i < stars.length; i++) {
         const s = stars[i];
         const flicker = reducedMotion ? 1 : (0.55 + 0.45 * Math.sin(t * s.speed + s.phase));
         ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
-        ctx.fillStyle = s.gold
-          ? 'rgba(244, 220, 160, ' + (s.alpha * flicker).toFixed(3) + ')'
-          : 'rgba(220, 224, 255, ' + (s.alpha * flicker * 0.85).toFixed(3) + ')';
+        ctx.arc(s.x, s.y, isLight ? s.r * 1.35 : s.r, 0, Math.PI * 2);
+        if (isLight) {
+          ctx.fillStyle = s.gold
+            ? 'rgba(186, 138, 66, ' + (s.alpha * flicker * 0.45).toFixed(3) + ')'
+            : 'rgba(176, 128, 158, ' + (s.alpha * flicker * 0.36).toFixed(3) + ')';
+        } else {
+          ctx.fillStyle = s.gold
+            ? 'rgba(244, 220, 160, ' + (s.alpha * flicker).toFixed(3) + ')'
+            : 'rgba(220, 224, 255, ' + (s.alpha * flicker * 0.85).toFixed(3) + ')';
+        }
         ctx.fill();
       }
       if (!reducedMotion) {
@@ -268,6 +324,14 @@
         '</div>'
       );
     }
+    if (spread.layoutType === 'freeform') {
+      return (
+        '<div class="diag-freeform">' +
+        '<div class="diag-freeform-top"><span class="mini-card"></span><span class="mini-card"></span><span class="mini-card"></span><span class="diag-freeform-plus">+</span></div>' +
+        '<span class="diag-freeform-bottom" title="底牌"></span>' +
+        '</div>'
+      );
+    }
     // Celtic Cross
     return (
       '<div class="diag-celtic">' +
@@ -299,9 +363,12 @@
     list.innerHTML = AT.SPREADS.map(function (spread) {
       const isSelected = spread.id === state.spreadId;
       const isRec = cat.recommendedSpreads && cat.recommendedSpreads.indexOf(spread.id) === 0;
-      const previewTags = spread.positions.slice(0, 5).map(function (p) {
-        return '<span class="pos-tag">' + (p.index + 1) + '. ' + p.shortTitle + '</span>';
-      }).join('') + (spread.positions.length > 5 ? '<span class="pos-tag">+' + (spread.positions.length - 5) + '位</span>' : '');
+      const countBadge = spread.isFreeform ? '自訂 ＋ 底牌' : (spread.count + ' 張');
+      const previewTags = spread.isFreeform
+        ? '<span class="pos-tag">任意 1~12 張主牌</span><span class="pos-tag">＋ 1 張底牌</span><span class="pos-tag">全盤綜合解讀</span>'
+        : (spread.positions.slice(0, 5).map(function (p) {
+            return '<span class="pos-tag">' + (p.index + 1) + '. ' + p.shortTitle + '</span>';
+          }).join('') + (spread.positions.length > 5 ? '<span class="pos-tag">+' + (spread.positions.length - 5) + '位</span>' : ''));
 
       return (
         '<button type="button" class="spread-card' + (isSelected ? ' is-selected' : '') + '" data-spread-id="' + spread.id + '">' +
@@ -309,7 +376,7 @@
         '<div class="spread-info">' +
         '<div class="spread-top">' +
         '<span class="spread-name">' + spread.name + '</span>' +
-        '<span class="badge badge--gold">' + spread.count + ' 張</span>' +
+        '<span class="badge badge--gold">' + countBadge + '</span>' +
         (isRec ? '<span class="badge badge--rec">推薦</span>' : '') +
         '</div>' +
         '<p class="spread-desc">' + spread.description + '</p>' +
@@ -323,13 +390,62 @@
     $('choiceOptionsPanel').hidden = !showChoiceInputs;
     $('optionAInput').value = state.options.optionA;
     $('optionBInput').value = state.options.optionB;
+
+    const showFreeform = state.spreadId === 'freeform';
+    $('freeformOptionsPanel').hidden = !showFreeform;
+    if (showFreeform) {
+      syncFreeformStep2Controls();
+    }
+  }
+
+  function syncFreeformStep2Controls() {
+    const n = state.options.freeMainCount || 3;
+    $('freeMainCountVal').textContent = String(n);
+    $('freeformTotalHint').textContent = '共 ' + (n + 1) + ' 張（' + n + ' 主牌 ＋ 1 底牌）';
+    $('freeMainDecBtn').disabled = n <= 1;
+    $('freeMainIncBtn').disabled = n >= 12;
+    document.querySelectorAll('#freePresetRow .preset-pill').forEach(function (btn) {
+      btn.classList.toggle('is-active', Number(btn.getAttribute('data-free-preset')) === n);
+    });
+  }
+
+  function setFreeformMainCount(nextCount, liveAdjust) {
+    const clamped = Math.max(1, Math.min(12, Math.round(nextCount)));
+    const prev = state.options.freeMainCount || 3;
+    if (clamped === prev) return;
+
+    state.options.freeMainCount = clamped;
+
+    if (liveAdjust && state.spreadId === 'freeform' && state.slots.length >= 2) {
+      const diff = clamped - prev;
+      if (diff > 0) {
+        // Insert new empty main card slot(s) right before the bottom card slot
+        for (let k = 0; k < diff; k++) {
+          state.slots.splice(state.slots.length - 1, 0, null);
+        }
+      } else {
+        // Remove last main card slot(s), preserving the bottom card slot at the end
+        for (let k = 0; k < Math.abs(diff); k++) {
+          if (state.slots.length > 2) {
+            state.slots.splice(state.slots.length - 2, 1);
+          }
+        }
+      }
+      renderStep3();
+      showToast('自由牌陣已調整為 ' + clamped + ' 張主牌 ＋ 1 張底牌');
+    } else {
+      state.slots = [];
+      syncFreeformStep2Controls();
+      updateFooter();
+    }
   }
 
   // ==================== Step 3: Draw & Manual Entry ====================
   function prepareDrawStage(preserveExisting) {
     const spread = getSelectedSpread();
-    if (!preserveExisting || state.slots.length !== spread.count) {
-      state.slots = new Array(spread.count).fill(null);
+    const totalCount = getActiveCardCount(spread);
+    if (!preserveExisting || state.slots.length !== totalCount) {
+      state.slots = new Array(totalCount).fill(null);
       state.deck = shuffleArray(AT.ALL_CARDS);
       state.deckUsedIndices = {};
     }
@@ -339,18 +455,32 @@
   function renderStep3() {
     const cat = getSelectedCategory();
     const spread = getSelectedSpread();
+    const totalCount = getActiveCardCount(spread);
 
     // Context ribbon
     const ribbon = $('drawContextRibbon');
     const qDisplay = state.question.trim()
       ? '<div class="context-q">「' + escapeHtml(state.question.trim()) + '」</div>'
       : '<div class="context-q">（本次進行整體直覺能量指引）</div>';
-    ribbon.innerHTML = '<div><strong>' + cat.name + '</strong> · ' + spread.name + '（' + spread.count + ' 張）</div>' + qDisplay;
+    const spreadMeta = spread.isFreeform
+      ? '自由牌陣（' + (totalCount - 1) + ' 張主牌 ＋ 1 張底牌）'
+      : (spread.name + '（' + totalCount + ' 張）');
+    ribbon.innerHTML = '<div><strong>' + cat.name + '</strong> · ' + spreadMeta + '</div>' + qDisplay;
 
     // Mode switch banner
     const isManual = state.drawMode === 'manual';
     $('drawModeLabel').textContent = isManual ? '◈ 實體自抽後錄入模式' : '✦ 線上洗牌互動 / 自動抽牌';
     $('switchDrawModeBtn').textContent = isManual ? '切換為線上抽牌' : '切換為實體自抽';
+
+    // Live freeform count adjust bar
+    const isFree = Boolean(spread.isFreeform);
+    $('freeformLiveBar').hidden = !isFree;
+    if (isFree) {
+      const mainN = state.options.freeMainCount || 3;
+      $('freeformLiveSub').textContent = mainN + ' 張主牌 ＋ 1 張底牌（共 ' + (mainN + 1) + ' 張）';
+      $('liveRemoveMainBtn').disabled = mainN <= 1 || state.isAutoDrawing;
+      $('liveAddMainBtn').disabled = mainN >= 12 || state.isAutoDrawing;
+    }
 
     $('autoDrawStage').hidden = isManual;
     $('manualDrawStage').hidden = !isManual;
@@ -373,13 +503,17 @@
 
   function renderAutoStage() {
     const spread = getSelectedSpread();
+    const positions = getActivePositions(spread);
+    const totalCount = positions.length;
     const nextIdx = getNextEmptySlotIndex();
     const filledCount = state.slots.filter(Boolean).length;
-    const allFilled = filledCount === spread.count;
+    const allFilled = filledCount === totalCount;
 
     if (!allFilled) {
-      const pos = spread.positions[nextIdx];
-      $('ritualStatus').textContent = '請靜心聚焦問題，抽取第 ' + (nextIdx + 1) + ' / ' + spread.count + ' 張牌';
+      const pos = positions[nextIdx];
+      $('ritualStatus').textContent = pos.isBottomCard
+        ? '最後一步：請抽取整副牌的「底牌（隱藏基調）」'
+        : ('請靜心聚焦問題，抽取第 ' + (nextIdx + 1) + ' / ' + totalCount + ' 張牌');
       $('ritualSub').textContent = '牌位：' + getPositionDisplayTitle(spread, pos) + ' — ' + pos.meaning;
     } else {
       const allFlipped = state.slots.every(function (s) { return s && s.flipped; });
@@ -389,17 +523,22 @@
 
     // Slots Tray
     const tray = $('autoSlotsTray');
-    tray.className = 'slots-tray' + (spread.count === 1 ? ' is-single' : (spread.count >= 10 ? ' is-celtic' : ''));
-    tray.innerHTML = spread.positions.map(function (pos, i) {
+    const trayCls = totalCount === 1
+      ? ' is-single'
+      : (totalCount >= 9 ? ' is-celtic' : (totalCount >= 6 ? ' is-dense' : ''));
+    tray.className = 'slots-tray' + trayCls;
+    tray.innerHTML = positions.map(function (pos, i) {
       const slot = state.slots[i];
       const isCurrent = i === nextIdx;
+      const isBottom = Boolean(pos.isBottomCard);
       const posLabel = getPositionDisplayTitle(spread, pos);
+      const bottomCls = isBottom ? ' is-bottom-slot' : '';
 
       if (!slot) {
         return (
-          '<div class="draw-slot' + (isCurrent ? ' is-current' : '') + '">' +
-          '<div class="slot-card-frame"><span class="slot-empty-num">' + (i + 1) + '</span></div>' +
-          '<div class="slot-caption">' + escapeHtml(pos.shortTitle) + '</div>' +
+          '<div class="draw-slot' + (isCurrent ? ' is-current' : '') + bottomCls + '">' +
+          '<div class="slot-card-frame"><span class="slot-empty-num">' + (isBottom ? '☽' : (i + 1)) + '</span></div>' +
+          '<div class="slot-caption">' + (isBottom ? '☽ 底牌' : escapeHtml(pos.shortTitle)) + '</div>' +
           '</div>'
         );
       }
@@ -412,14 +551,14 @@
         : '';
 
       return (
-        '<div class="draw-slot">' +
+        '<div class="draw-slot' + bottomCls + '">' +
         '<div class="slot-card-frame" style="border:none;background:transparent;">' +
         '<div class="flip-card' + flippedCls + '" data-flip-slot="' + i + '" role="button" tabindex="0" aria-label="' + escapeHtml(posLabel) + '：' + (slot.flipped ? card.name : '點擊翻開') + '">' +
         '<div class="flip-face flip-face--back">' + AT.renderCardBackSVG() + '</div>' +
         '<div class="flip-face flip-face--front' + revCls + '">' + getCardFrontSVG(card) + '</div>' +
         '</div>' +
         '</div>' +
-        '<div class="slot-caption">' + (slot.flipped ? '<strong>' + card.name + '</strong>' : escapeHtml(pos.shortTitle)) + '</div>' +
+        '<div class="slot-caption">' + (isBottom ? '☽ ' : '') + (slot.flipped ? '<strong>' + card.name + '</strong>' : escapeHtml(pos.shortTitle)) + '</div>' +
         orientBadge +
         '</div>'
       );
@@ -447,11 +586,12 @@
         html +=
           '<button type="button" class="deck-card-btn" data-deck-idx="' + i + '" aria-label="抽取第 ' + (i + 1) + ' 張塔羅牌">' +
           '<svg class="tarot-svg" viewBox="0 0 100 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">' +
-          '<rect x="1.5" y="1.5" width="97" height="157" rx="8" fill="#14172d" stroke="#d8b46c" stroke-width="1.8"/>' +
-          '<rect x="7" y="7" width="86" height="146" rx="5" fill="none" stroke="#d8b46c" stroke-width="0.8" opacity="0.65"/>' +
-          '<polygon points="50,20 80,80 50,140 20,80" fill="none" stroke="#d8b46c" stroke-width="0.9" opacity="0.55"/>' +
-          '<circle cx="50" cy="80" r="16" fill="none" stroke="#f0d799" stroke-width="1.1" opacity="0.7"/>' +
-          '<path d="M50 62 L53 77 L68 80 L53 83 L50 98 L47 83 L32 80 L47 77 Z" fill="#d8b46c" opacity="0.85"/>' +
+          '<rect x="1.5" y="1.5" width="97" height="157" rx="9" fill="#231c3d" stroke="#dbb768" stroke-width="2"/>' +
+          '<rect x="6.5" y="6.5" width="87" height="147" rx="6" fill="none" stroke="#f5d996" stroke-width="0.8" opacity="0.72"/>' +
+          '<path d="M18 80 Q50 16 82 80 Q50 144 18 80 Z" fill="none" stroke="#dbb768" stroke-width="1" opacity="0.7"/>' +
+          '<circle cx="50" cy="80" r="17" fill="rgba(245,217,150,0.12)" stroke="#f5d996" stroke-width="1.1"/>' +
+          '<path d="M50 60 L53.5 76.5 L70 80 L53.5 83.5 L50 100 L46.5 83.5 L30 80 L46.5 76.5 Z" fill="#f5d996"/>' +
+          '<circle cx="50" cy="80" r="3" fill="#231c3d"/>' +
           '</svg>' +
           '</button>';
       }
@@ -501,9 +641,9 @@
 
   function autoDrawRemaining() {
     if (state.isAutoDrawing) return;
-    const spread = getSelectedSpread();
+    const totalCount = getActiveCardCount();
     const emptySlots = [];
-    for (let i = 0; i < spread.count; i++) {
+    for (let i = 0; i < totalCount; i++) {
       if (!state.slots[i]) emptySlots.push(i);
     }
     if (emptySlots.length === 0) return;
@@ -539,19 +679,19 @@
             renderAutoStage();
             if (stepIdx === emptySlots.length - 1) {
               state.isAutoDrawing = false;
-              updateFooter();
-              showToast('已自動抽出全部 ' + spread.count + ' 張塔羅牌 ✨');
+              renderStep3();
+              showToast('已自動抽出全部 ' + totalCount + ' 張塔羅牌 ✨');
             }
           }
         }, 210);
-      }, stepIdx * 180);
+      }, stepIdx * 170);
     });
   }
 
   function shuffleCurrentDeck() {
     if (state.isAutoDrawing) return;
-    const spread = getSelectedSpread();
-    state.slots = new Array(spread.count).fill(null);
+    const totalCount = getActiveCardCount();
+    state.slots = new Array(totalCount).fill(null);
     state.deck = shuffleArray(AT.ALL_CARDS);
     state.deckUsedIndices = {};
     SoundFX.shuffle();
@@ -567,26 +707,33 @@
   // ==================== Manual / Physical Deck Stage & 78-Card Picker ====================
   function renderManualStage() {
     const spread = getSelectedSpread();
+    const positions = getActivePositions(spread);
+    const totalCount = positions.length;
     const filledCount = state.slots.filter(Boolean).length;
-    $('manualProgressText').textContent = '已完成 ' + filledCount + ' / ' + spread.count + ' 張';
-    $('manualStatus').textContent = filledCount === spread.count
+    $('manualProgressText').textContent = '已完成 ' + filledCount + ' / ' + totalCount + ' 張';
+    $('manualStatus').textContent = filledCount === totalCount
       ? '✨ 所有牌位已錄入完成，點擊下方按鈕生成分析'
       : '請依序點選牌位，選擇你實體抽出的塔羅牌';
 
     const list = $('manualSlotsList');
-    list.innerHTML = spread.positions.map(function (pos, i) {
+    list.innerHTML = positions.map(function (pos, i) {
       const slot = state.slots[i];
       const posTitle = getPositionDisplayTitle(spread, pos);
+      const isBottom = Boolean(pos.isBottomCard);
+      const bottomCls = isBottom ? ' is-bottom-card' : '';
+      const posHeader = isBottom
+        ? '<span class="bottom-tag">☽ 底牌</span> ' + escapeHtml(posTitle)
+        : ('位置 ' + (i + 1) + ' · ' + escapeHtml(posTitle));
 
       if (!slot) {
         return (
-          '<div class="manual-slot-card" data-open-picker="' + i + '">' +
+          '<div class="manual-slot-card' + bottomCls + '" data-open-picker="' + i + '">' +
           '<button type="button" class="manual-thumb" data-open-picker="' + i + '" aria-label="為' + escapeHtml(posTitle) + '選牌">' +
-          '<span class="manual-thumb-plus">＋</span>' +
+          '<span class="manual-thumb-plus">' + (isBottom ? '☽' : '＋') + '</span>' +
           '</button>' +
           '<div class="manual-slot-info" data-open-picker="' + i + '">' +
-          '<div class="manual-pos-title">位置 ' + (i + 1) + ' · ' + escapeHtml(posTitle) + '</div>' +
-          '<div class="manual-card-placeholder">點擊選擇你抽到的牌…</div>' +
+          '<div class="manual-pos-title">' + posHeader + '</div>' +
+          '<div class="manual-card-placeholder">' + (isBottom ? '點擊選擇牌堆最底部的底牌…' : '點擊選擇你抽到的牌…') + '</div>' +
           '<div class="manual-pos-desc">' + escapeHtml(pos.meaning) + '</div>' +
           '</div>' +
           '<div class="manual-slot-actions">' +
@@ -598,12 +745,12 @@
 
       const card = AT.CARD_BY_ID[slot.cardId];
       return (
-        '<div class="manual-slot-card is-filled">' +
+        '<div class="manual-slot-card is-filled' + bottomCls + '">' +
         '<button type="button" class="manual-thumb' + (slot.reversed ? ' is-reversed' : '') + '" data-open-picker="' + i + '" aria-label="更換' + escapeHtml(posTitle) + '的牌">' +
         getCardFrontSVG(card) +
         '</button>' +
         '<div class="manual-slot-info" data-open-picker="' + i + '">' +
-        '<div class="manual-pos-title">位置 ' + (i + 1) + ' · ' + escapeHtml(posTitle) + '</div>' +
+        '<div class="manual-pos-title">' + posHeader + '</div>' +
         '<div class="manual-card-title">' + card.name + ' <span class="orient-pill ' + (slot.reversed ? 'orient-pill--rev' : 'orient-pill--up') + '">' + (slot.reversed ? '逆位' : '正位') + '</span></div>' +
         '<div class="manual-pos-desc">' + card.en + '</div>' +
         '</div>' +
@@ -637,8 +784,11 @@
   }
 
   function updatePickerHeader(spread) {
-    const pos = spread.positions[state.picker.slotIndex];
-    $('pickerSlotKicker').textContent = '正在錄入位置 ' + (state.picker.slotIndex + 1) + ' / ' + spread.count;
+    const positions = getActivePositions(spread);
+    const pos = positions[state.picker.slotIndex] || positions[0];
+    $('pickerSlotKicker').textContent = pos.isBottomCard
+      ? '正在錄入最後 1 張 · 底牌（隱藏基調）'
+      : ('正在錄入位置 ' + (state.picker.slotIndex + 1) + ' / ' + positions.length);
     $('pickerSheetTitle').textContent = getPositionDisplayTitle(spread, pos);
   }
 
@@ -724,6 +874,7 @@
     updateFooter();
 
     // Auto-advance to next empty slot for super fluid mobile UX!
+    const totalCount = getActiveCardCount(spread);
     const nextEmpty = getNextEmptySlotIndex();
     if (nextEmpty >= 0) {
       const prevNum = state.picker.slotIndex + 1;
@@ -734,10 +885,12 @@
       syncPickerControls();
       renderPickerGrid();
       $('pickerGridWrap').scrollTop = 0;
-      showToast('已選位置 ' + prevNum + '：' + card.name + (isRev ? '（逆位）' : '（正位）') + ' → 請繼續選位置 ' + (nextEmpty + 1));
+      const nextPos = getActivePositions(spread)[nextEmpty];
+      const nextLabel = nextPos && nextPos.isBottomCard ? '底牌' : ('位置 ' + (nextEmpty + 1));
+      showToast('已選位置 ' + prevNum + '：' + card.name + (isRev ? '（逆位）' : '（正位）') + ' → 請繼續選' + nextLabel);
     } else {
       closeCardPicker();
-      showToast('已完成全部 ' + spread.count + ' 張牌的錄入 ✨');
+      showToast('已完成全部 ' + totalCount + ' 張牌的錄入 ✨');
     }
   }
 
@@ -765,22 +918,40 @@
       question: state.question.trim(),
       options: {
         optionA: state.options.optionA.trim(),
-        optionB: state.options.optionB.trim()
+        optionB: state.options.optionB.trim(),
+        freeMainCount: state.options.freeMainCount || 3
       },
       drawn: state.slots.map(function (s) {
         return { cardId: s.cardId, reversed: Boolean(s.reversed) };
       })
     };
 
-    const reading = AT.AnalysisEngine.generate(payload);
-    state.currentReading = reading;
-    AT.Storage.saveReading(reading);
-    updateHistoryBadge();
+    let reading;
+    try {
+      if (!AT.AnalysisEngine || typeof AT.AnalysisEngine.generate !== 'function') {
+        throw new Error('分析引擎尚未載入完成，請重新整理頁面後再試');
+      }
+      reading = AT.AnalysisEngine.generate(payload);
+      state.currentReading = reading;
+      AT.Storage.saveReading(reading);
+      updateHistoryBadge();
+    } catch (err) {
+      overlay.hidden = true;
+      console.error('Tarot analysis generation error:', err);
+      showToast('生成分析時發生錯誤：' + (err && err.message ? err.message : '請重試'));
+      return;
+    }
 
     setTimeout(function () {
-      overlay.hidden = true;
-      renderAnalysisReport(reading);
-      goToStep(4);
+      try {
+        renderAnalysisReport(reading);
+        goToStep(4);
+      } catch (err) {
+        console.error('Tarot report render error:', err);
+        showToast('顯示報告時發生錯誤：' + (err && err.message ? err.message : '請重試'));
+      } finally {
+        overlay.hidden = true;
+      }
     }, 760);
   }
 
@@ -792,15 +963,17 @@
       triangle: 'showcase-triangle',
       'v-choice': 'showcase-choice',
       mirror: 'showcase-mirror',
-      celtic: 'showcase-celtic'
+      celtic: 'showcase-celtic',
+      freeform: 'showcase-freeform'
     }[spread.layoutType] || 'showcase-row-3';
 
     const showcaseHtml = reading.positions.map(function (p, i) {
       const card = AT.CARD_BY_ID[p.cardId];
+      const isBottom = Boolean(p.isBottomCard);
       return (
-        '<button type="button" class="showcase-card" data-inspect-pos="' + i + '">' +
+        '<button type="button" class="showcase-card' + (isBottom ? ' is-bottom-card' : '') + '" data-inspect-pos="' + i + '">' +
         '<div class="showcase-art' + (p.reversed ? ' is-reversed' : '') + '">' + getCardFrontSVG(card) + '</div>' +
-        '<span class="showcase-pos">' + (i + 1) + '. ' + escapeHtml(p.positionTitle) + '</span>' +
+        '<span class="showcase-pos">' + (isBottom ? '☽ 底牌・隱藏基調' : ((i + 1) + '. ' + escapeHtml(p.positionTitle))) + '</span>' +
         '<span class="showcase-name">' + card.name + '</span>' +
         '<span class="orient-pill ' + (p.reversed ? 'orient-pill--rev' : 'orient-pill--up') + '">' + (p.reversed ? '逆位' : '正位') + '</span>' +
         '</button>'
@@ -843,14 +1016,15 @@
         return '<span class="kw-pill">' + escapeHtml(k) + '</span>';
       }).join('');
 
+      const isBottom = Boolean(p.isBottomCard);
       return (
-        '<article class="pos-detail-card" id="posDetail-' + i + '">' +
+        '<article class="pos-detail-card' + (isBottom ? ' is-bottom-card' : '') + '" id="posDetail-' + i + '">' +
         '<div class="pos-detail-head">' +
         '<button type="button" class="pos-detail-thumb' + (p.reversed ? ' is-reversed' : '') + '" data-inspect-pos="' + i + '" aria-label="檢視' + card.name + '放大圖">' +
         getCardFrontSVG(card) +
         '</button>' +
         '<div class="pos-detail-meta">' +
-        '<div class="pos-step-tag">位置 ' + (i + 1) + ' · ' + escapeHtml(p.positionTitle) + '</div>' +
+        '<div class="pos-step-tag">' + (isBottom ? '<span class="bottom-tag">☽ 底牌</span> 隱藏基調' : ('位置 ' + (i + 1) + ' · ' + escapeHtml(p.positionTitle))) + '</div>' +
         '<h4 class="pos-card-heading">' + card.name +
         ' <span class="orient-pill ' + (p.reversed ? 'orient-pill--rev' : 'orient-pill--up') + '">' + (p.reversed ? '逆位' : '正位') + '</span>' +
         ' <span class="badge">' + p.element.icon + ' ' + p.element.short + '</span>' +
@@ -1138,6 +1312,27 @@
   }
 
   // ==================== Settings Drawer ====================
+  function renderModelPresetChips(provider, customList) {
+    const wrap = $('aiModelPresets');
+    const detectBtn = $('detectModelsBtn');
+    const hint = $('aiModelHint');
+    if (!wrap) return;
+    const isGemini = provider === 'gemini';
+    if (detectBtn) detectBtn.hidden = !isGemini;
+    if (hint) {
+      hint.innerHTML = isGemini
+        ? '請使用支援文字生成的模型（含 <code>-live</code> 的模型僅支援即時語音 WebSocket，無法用於解牌）'
+        : '請輸入該相容 API 支援的模型名稱（例如 gpt-4o-mini、gpt-4o）';
+    }
+    const list = customList && customList.length
+      ? customList
+      : (isGemini ? ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'] : ['gpt-4o-mini', 'gpt-4o']);
+    const current = ($('aiModelInput').value || '').trim();
+    wrap.innerHTML = list.map(function (m) {
+      return '<button type="button" class="preset-pill' + (m === current ? ' is-active' : '') + '" data-model-preset="' + escapeHtml(m) + '">' + escapeHtml(m) + '</button>';
+    }).join('');
+  }
+
   function openSettingsSheet() {
     const s = state.settings;
     $('settingSoundToggle').checked = Boolean(s.soundEnabled);
@@ -1146,6 +1341,8 @@
     $('aiModelInput').value = s.aiModel || (s.aiProvider === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash');
     $('aiApiKeyInput').value = s.aiApiKey || '';
     $('aiEndpointGroup').hidden = $('aiProviderSelect').value !== 'openai';
+    renderThemePicker();
+    renderModelPresetChips($('aiProviderSelect').value);
     $('settingsBackdrop').hidden = false;
   }
 
@@ -1193,19 +1390,19 @@
     } else if (state.step === 2) {
       backBtn.hidden = false;
       nextBtn.disabled = false;
-      const spread = getSelectedSpread();
+      const totalCount = getActiveCardCount();
       nextLabel.textContent = state.drawMode === 'manual'
-        ? '開始錄入 ' + spread.count + ' 張自抽牌'
-        : '進入抽牌儀式（' + spread.count + ' 張）';
+        ? '開始錄入 ' + totalCount + ' 張自抽牌'
+        : '進入抽牌儀式（' + totalCount + ' 張）';
     } else if (state.step === 3) {
       backBtn.hidden = false;
       const ready = areAllSlotsFilled() && !state.isAutoDrawing;
       nextBtn.disabled = !ready;
-      const spread = getSelectedSpread();
+      const totalCount = getActiveCardCount();
       const filled = state.slots.filter(Boolean).length;
       nextLabel.textContent = ready
         ? '生成深度塔羅分析 ✨'
-        : '尚需完成 ' + (spread.count - filled) + ' 張牌';
+        : '尚需完成 ' + (totalCount - filled) + ' 張牌';
     } else if (state.step === 4) {
       backBtn.hidden = false;
       backBtn.textContent = '重看牌面';
@@ -1222,7 +1419,7 @@
     state.question = '';
     $('questionInput').value = '';
     updateQuestionMeta();
-    state.options = { optionA: '', optionB: '' };
+    state.options = { optionA: '', optionB: '', freeMainCount: 3 };
     state.slots = [];
     state.deckUsedIndices = {};
     state.currentReading = null;
@@ -1321,6 +1518,29 @@
     $('optionAInput').addEventListener('input', function (e) { state.options.optionA = e.target.value; });
     $('optionBInput').addEventListener('input', function (e) { state.options.optionB = e.target.value; });
 
+    // Step 2: Freeform count controls
+    $('freeMainDecBtn').addEventListener('click', function () {
+      setFreeformMainCount((state.options.freeMainCount || 3) - 1, false);
+    });
+    $('freeMainIncBtn').addEventListener('click', function () {
+      setFreeformMainCount((state.options.freeMainCount || 3) + 1, false);
+    });
+    $('freePresetRow').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-free-preset]');
+      if (!btn) return;
+      setFreeformMainCount(Number(btn.getAttribute('data-free-preset')), false);
+    });
+
+    // Step 3: Live Freeform add/remove main card
+    $('liveAddMainBtn').addEventListener('click', function () {
+      if (state.isAutoDrawing) return;
+      setFreeformMainCount((state.options.freeMainCount || 3) + 1, true);
+    });
+    $('liveRemoveMainBtn').addEventListener('click', function () {
+      if (state.isAutoDrawing) return;
+      setFreeformMainCount((state.options.freeMainCount || 3) - 1, true);
+    });
+
     // Step 3: Mode quick switcher
     $('switchDrawModeBtn').addEventListener('click', function () {
       if (state.isAutoDrawing) return;
@@ -1352,7 +1572,8 @@
         updateFooter();
       } else {
         const spread = getSelectedSpread();
-        openCardModal(slot.cardId, slot.reversed, getPositionDisplayTitle(spread, spread.positions[idx]));
+        const pos = getActivePositions(spread)[idx];
+        openCardModal(slot.cardId, slot.reversed, pos ? getPositionDisplayTitle(spread, pos) : '');
       }
     });
 
@@ -1397,8 +1618,8 @@
     });
 
     $('manualClearAllBtn').addEventListener('click', function () {
-      const spread = getSelectedSpread();
-      state.slots = new Array(spread.count).fill(null);
+      const totalCount = getActiveCardCount();
+      state.slots = new Array(totalCount).fill(null);
       renderManualStage();
       updateFooter();
       showToast('已清空所有已選牌位');
@@ -1494,7 +1715,10 @@
           state.question = found.question || '';
           $('questionInput').value = state.question;
           updateQuestionMeta();
-          state.options = found.options || { optionA: '', optionB: '' };
+          state.options = Object.assign(
+            { optionA: '', optionB: '', freeMainCount: Math.max(1, (found.drawn ? found.drawn.length : 4) - 1) },
+            found.options || {}
+          );
           state.slots = (found.drawn || []).map(function (d) {
             return { cardId: d.cardId, reversed: Boolean(d.reversed), flipped: true };
           });
@@ -1503,6 +1727,24 @@
           goToStep(4);
         }
       }
+    });
+
+    // Quick Theme Cycle button in Header
+    $('quickThemeBtn').addEventListener('click', function () {
+      const curId = (state.settings && state.settings.theme) || 'parchment';
+      const idx = THEMES.findIndex(function (t) { return t.id === curId; });
+      const next = THEMES[(idx + 1) % THEMES.length];
+      applyTheme(next.id, true);
+      showToast('已切換為「' + next.name + '」主題 ✦');
+    });
+
+    // Settings Drawer Theme Picker
+    $('themePickerGrid').addEventListener('click', function (e) {
+      const card = e.target.closest('[data-theme-id]');
+      if (!card) return;
+      const id = card.getAttribute('data-theme-id');
+      applyTheme(id, true);
+      showToast('已套用「' + getThemeMeta(id).name + '」主題');
     });
 
     // Settings Drawer
@@ -1522,6 +1764,54 @@
         $('aiModelInput').value = 'gpt-4o-mini';
       } else if (provider === 'gemini' && (!$('aiModelInput').value || $('aiModelInput').value.indexOf('gpt') === 0)) {
         $('aiModelInput').value = 'gemini-2.5-flash';
+      }
+      renderModelPresetChips(provider);
+    });
+    $('aiModelPresets').addEventListener('click', function (e) {
+      const btn = e.target.closest('[data-model-preset]');
+      if (!btn) return;
+      $('aiModelInput').value = btn.getAttribute('data-model-preset');
+      document.querySelectorAll('#aiModelPresets .preset-pill').forEach(function (el) {
+        el.classList.toggle('is-active', el === btn);
+      });
+    });
+    $('detectModelsBtn').addEventListener('click', async function () {
+      const key = $('aiApiKeyInput').value.trim();
+      if (!key) {
+        showToast('請先在下方填入 Gemini API Key，再點偵測');
+        $('aiApiKeyInput').focus();
+        return;
+      }
+      const btn = $('detectModelsBtn');
+      btn.disabled = true;
+      btn.textContent = '偵測中…';
+      try {
+        const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
+        if (!res.ok) throw new Error('API Key 驗證失敗 (' + res.status + ')');
+        const data = await res.json();
+        const valid = (data.models || [])
+          .filter(function (m) {
+            const methods = m.supportedGenerationMethods || [];
+            const id = (m.name || '').replace(/^models\//, '');
+            return methods.indexOf('generateContent') !== -1 &&
+              id.indexOf('gemini') === 0 &&
+              id.indexOf('live') === -1 &&
+              id.indexOf('tts') === -1 &&
+              id.indexOf('image') === -1 &&
+              id.indexOf('embedding') === -1;
+          })
+          .map(function (m) { return m.name.replace(/^models\//, ''); })
+          .slice(0, 8);
+        if (valid.length === 0) throw new Error('未找到支援文字生成的 Gemini 模型');
+        renderModelPresetChips('gemini', valid);
+        $('aiModelInput').value = valid[0];
+        renderModelPresetChips('gemini', valid);
+        showToast('已偵測到 ' + valid.length + ' 個可用模型，已自動帶入 ' + valid[0]);
+      } catch (err) {
+        showToast(err.message || '偵測模型失敗，請檢查 API Key');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '偵測可用模型';
       }
     });
     $('saveSettingsBtn').addEventListener('click', function () {
@@ -1574,6 +1864,7 @@
 
   // ==================== Boot ====================
   function init() {
+    applyTheme(state.settings.theme || 'parchment', false);
     initStarfield();
     bindEvents();
     updateHistoryBadge();

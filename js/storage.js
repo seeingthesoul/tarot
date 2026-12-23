@@ -7,6 +7,7 @@
   const SETTINGS_KEY = 'astral_tarot_settings_v1';
 
   const DEFAULT_SETTINGS = {
+    theme: 'parchment',
     includeReversed: true,
     soundEnabled: true,
     aiProvider: 'gemini',

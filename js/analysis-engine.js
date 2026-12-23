@@ -82,7 +82,9 @@
       goal: '落在「顯意識目標」位，代表你渴望抵達的理想高度或局勢潛力：',
       near_future: '落在「近期未來」位，暗示短期內即將浮現的新變數或轉機：',
       environment: '代表「外在環境與他人影響」，顯示周遭局勢對你的作用力：',
-      hopes_fears: '落在「希望與恐懼」位，折射你既渴望擁有卻又隱隱擔憂的焦點：'
+      hopes_fears: '落在「希望與恐懼」位，折射你既渴望擁有卻又隱隱擔憂的焦點：',
+      free_main: '作為自由牌陣的主牌之一，它與其他牌面彼此交織，共同刻畫出這件事的重要切面：',
+      shadow_base: '作為整副牌的「底牌（隱藏基調）」，它靜靜托起所有主牌，揭示背後最深層的底色與真實驅動力：'
     };
     return map[role] || '在這個牌位上，這張牌為你傳遞了明確的訊號：';
   }
@@ -372,7 +374,7 @@
           '兩人當下的互動基準是【' + cardLabel(pres) + '】，但要特別留意挑戰位【' + cardLabel(chal) + '】所揭示的課題——' +
           cardAdvice(chal) + ' 只要跨過這道磨合點，未來將迎向【' + cardLabel(fut) + '】：' + getCategoryReadingForCard(fut, category.id)
       });
-    } else {
+    } else if (spread.id === 'celtic') {
       // Celtic Cross (10 cards)
       const core = entries[0];
       const cross = entries[1];
@@ -401,6 +403,75 @@
         body:
           '你目前的應對姿態呈現【' + cardLabel(self) + '】，外在環境與他人則帶著【' + cardLabel(env) + '】的影響力，同時你內心對【' + cardLabel(hf) + '】既期盼又隱含忐忑。' +
           '匯聚所有力量後，最終結果落在【' + cardLabel(out) + '】——' + getCategoryReadingForCard(out, category.id)
+      });
+    } else if (spread.id === 'freeform') {
+      const bottom = entries[entries.length - 1];
+      const mains = entries.slice(0, Math.max(1, entries.length - 1));
+      const mainNames = mains.map(function (e) { return '【' + cardLabel(e) + '】'; }).join('、');
+
+      // Find strongest ally card and strongest caution/pivot card across ALL cards
+      const sortedByScore = entries.slice().sort(function (a, b) { return cardScore(b) - cardScore(a); });
+      const strongest = sortedByScore[0];
+      const caution = sortedByScore[sortedByScore.length - 1];
+
+      // Gather woven keywords across main cards
+      const mainKwList = mains.map(function (e) { return cardKeywords(e)[0]; });
+      const uniqueMainKws = mainKwList.filter(function (k, idx) { return mainKwList.indexOf(k) === idx; });
+
+      // Main flow narrative
+      let arcText = '';
+      if (mains.length === 1) {
+        arcText =
+          '主牌聚焦在' + mainNames + '，直接點出「' + cardKeywords(mains[0]).slice(0, 3).join('、') + '」的核心現況：' +
+          getCategoryReadingForCard(mains[0], category.id);
+      } else {
+        const firstMain = mains[0];
+        const lastMain = mains[mains.length - 1];
+        const delta = cardScore(lastMain) - cardScore(firstMain);
+        const flowDesc = delta >= 12
+          ? '整體能量由前段的【' + firstMain.card.name + '】逐步推進至後段的【' + lastMain.card.name + '】，呈現漸入佳境、突破打開的揚升動能。'
+          : delta <= -12
+          ? '能量從起手【' + firstMain.card.name + '】延伸到後段【' + lastMain.card.name + '】時出現轉折與收斂提醒，顯示後續需要提早化解潛在阻力。'
+          : '各張主牌彼此緊密呼應，能量基調連貫一致，圍繞著「' + uniqueMainKws.slice(0, 4).join(' → ') + '」交織發展。';
+
+        arcText =
+          '針對' + qText + '，本次自由牌陣共展開 ' + mains.length + ' 張主牌（' + mainNames + '）搭配 1 張底牌【' + cardLabel(bottom) + '】。' +
+          flowDesc + ' 綜觀所有主牌的共同脈絡，核心主題直指「' + uniqueMainKws.slice(0, 4).join('、') + '」。';
+      }
+
+      blocks.push({
+        heading: '一、全盤主牌串聯與整體脈絡（共 ' + mains.length + ' 張主牌）',
+        body: arcText
+      });
+
+      // Bottom card interaction with main deck
+      const mainElementCounts = { fire: 0, water: 0, air: 0, earth: 0 };
+      mains.forEach(function (e) { mainElementCounts[e.card.element]++; });
+      const mainDomEl = Object.keys(mainElementCounts).sort(function (a, b) {
+        return mainElementCounts[b] - mainElementCounts[a];
+      })[0];
+      const chemWithBottom = analyzeElementalChemistry(mainDomEl, bottom.card.element);
+
+      blocks.push({
+        heading: '二、底牌揭密：隱藏基調【' + cardLabel(bottom) + '】',
+        body:
+          '整副牌最底部的底牌是【' + cardLabel(bottom) + '】（關鍵字：' + cardKeywords(bottom).slice(0, 3).join('、') + '），這代表無論表層事件如何起伏，貫穿全局的潛在底色與真實驅動力都來自於此：' +
+          cardCoreText(bottom) + ' ' + chemWithBottom
+      });
+
+      // Cross-card synergy: Best leverage vs Key watchout across ALL cards
+      const sameCard = strongest === caution;
+      const synergyBody = sameCard
+        ? '全盤核心焦點高度集中，請特別善用【' + cardLabel(strongest) + '】的能量，並留意' + getCategoryReadingForCard(bottom, category.id)
+        : '結合全部 ' + entries.length + ' 張牌來看，你手中最強的助力與突破王牌是【' + cardLabel(strongest) + '】' +
+          (strongest === bottom ? '（正落在底牌，代表你的底氣與長遠根基十分紮實）' : '（落在' + strongest.position.title + '，展現「' + cardKeywords(strongest)[0] + '」的順流優勢）') +
+          '；相對地，整組牌最需要留意與調適的關鍵提醒點則是【' + cardLabel(caution) + '】' +
+          (caution === bottom ? '（藏在底牌中，顯示某個深層信念或隱藏顧慮正默默影響全局）' : '（落在' + caution.position.title + '，提醒提防「' + cardKeywords(caution)[0] + '」帶來的牽絆）') +
+          '。只要用【' + strongest.card.name + '】的優勢去化解【' + caution.card.name + '】的課題，在「' + category.name + '」上便能走出最契合自己的解答。';
+
+      blocks.push({
+        heading: '三、全盤牌面綜合研判：優勢王牌 × 關鍵提醒',
+        body: synergyBody
       });
     }
 
@@ -453,11 +524,19 @@
     generate: function (payload) {
       const spread = getSpread(payload.spreadId);
       const category = getCategory(payload.categoryId);
+      const effectiveOptions = Object.assign(
+        { optionA: '', optionB: '', freeMainCount: Math.max(1, (payload.drawn ? payload.drawn.length : 4) - 1) },
+        payload.options || {}
+      );
+      const effectivePositions = AT.getSpreadPositions
+        ? AT.getSpreadPositions(spread, effectiveOptions)
+        : spread.positions;
+
       const entries = payload.drawn.map(function (item, idx) {
         const card = AT.CARD_BY_ID[item.cardId];
         return {
           slotIndex: idx,
-          position: spread.positions[idx],
+          position: effectivePositions[idx] || { index: idx, title: '牌位 ' + (idx + 1), shortTitle: '牌 ' + (idx + 1), role: 'free_main', meaning: '' },
           card: card,
           reversed: Boolean(item.reversed)
         };
@@ -465,15 +544,15 @@
 
       const energy = computeEnergyProfile(entries);
       const patterns = detectPatterns(entries);
-      const synthesis = buildSpreadSynthesis(spread, category, payload.question, entries, energy, payload.options);
+      const synthesis = buildSpreadSynthesis(spread, category, payload.question, entries, energy, effectiveOptions);
       const actionSteps = buildActionSteps(spread, entries, energy);
 
       const positionsAnalysis = entries.map(function (e) {
-        const prefix = getPositionContextPrefix(e.position.role, payload.options);
+        const prefix = getPositionContextPrefix(e.position.role, effectiveOptions);
         const posTitle = (function () {
-          if (spread.id === 'choice' && payload.options) {
-            const optA = (payload.options.optionA || '').trim();
-            const optB = (payload.options.optionB || '').trim();
+          if (spread.id === 'choice' && effectiveOptions) {
+            const optA = (effectiveOptions.optionA || '').trim();
+            const optB = (effectiveOptions.optionB || '').trim();
             if (optA && e.position.role === 'optionA_process') return optA + ' 的過程';
             if (optA && e.position.role === 'optionA_outcome') return optA + ' 的結果';
             if (optB && e.position.role === 'optionB_process') return optB + ' 的過程';
@@ -486,6 +565,7 @@
           slotIndex: e.slotIndex,
           positionTitle: posTitle,
           positionMeaning: e.position.meaning,
+          isBottomCard: Boolean(e.position.isBottomCard),
           cardId: e.card.id,
           cardName: e.card.name,
           cardEn: e.card.en,
@@ -499,7 +579,9 @@
         };
       });
 
-      const primaryEntry = entries[entries.length - 1] || entries[0];
+      const primaryEntry = spread.id === 'freeform'
+        ? entries[entries.length - 1]
+        : (entries[entries.length - 1] || entries[0]);
       const blessing = buildBlessing(energy, primaryEntry);
 
       return {
@@ -508,10 +590,12 @@
         categoryId: category.id,
         categoryName: category.name,
         spreadId: spread.id,
-        spreadName: spread.name,
+        spreadName: spread.id === 'freeform'
+          ? '自由牌陣（' + Math.max(1, entries.length - 1) + ' 主牌＋底牌）'
+          : spread.name,
         drawMode: payload.drawMode, // 'auto' | 'manual'
         question: (payload.question || '').trim(),
-        options: payload.options || { optionA: '', optionB: '' },
+        options: effectiveOptions,
         drawn: payload.drawn,
         energy: energy,
         patterns: patterns,
@@ -574,9 +658,15 @@
       });
       lines.push('');
       lines.push('【請為我提供】');
-      lines.push('1. 整體能量與元素流動的直覺總結');
-      lines.push('2. 牌與牌之間的連動故事與關鍵轉折點');
-      lines.push('3. 針對我的具體問題給予清晰、務實、有溫度的直接回應與 3 個具體行動建議');
+      if (reading.spreadId === 'freeform') {
+        lines.push('1. 請不要只是一張一張孤立解釋，而是把所有主牌串聯成完整的故事脈絡與因果連動');
+        lines.push('2. 深入剖析「底牌（隱藏基調）」如何作為底色牽動或支撐所有主牌');
+        lines.push('3. 針對我的具體問題給予清晰、務實、有溫度的綜合回應與 3 個具體行動建議');
+      } else {
+        lines.push('1. 整體能量與元素流動的直覺總結');
+        lines.push('2. 牌與牌之間的連動故事與關鍵轉折點');
+        lines.push('3. 針對我的具體問題給予清晰、務實、有溫度的直接回應與 3 個具體行動建議');
+      }
       return lines.join('\n');
     },
 
@@ -588,19 +678,32 @@
       const apiKey = settings.aiApiKey.trim();
 
       if (settings.aiProvider === 'gemini') {
-        const model = (settings.aiModel || 'gemini-2.5-flash').trim();
+        const rawModel = (settings.aiModel || 'gemini-2.5-flash').trim();
+        const model = rawModel.replace(/^models\//i, '').replace(/\s+/g, '-').toLowerCase();
+        if (model.indexOf('live') !== -1) {
+          throw new Error('「' + model + '」屬於即時語音串流模型（不支援文字解牌），請至設定改選 gemini-2.5-flash 或點「偵測可用模型」。');
+        }
         const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             contents: [{ parts: [{ text: prompt }] }],
-            generationConfig: { temperature: 0.85, maxOutputTokens: 1800 }
+            generationConfig: { temperature: 0.85, maxOutputTokens: 4096 }
           })
         });
         if (!res.ok) {
-          const errText = await res.text();
-          throw new Error('Gemini API 請求失敗 (' + res.status + ')：' + errText.slice(0, 140));
+          let errMsg = '';
+          try {
+            const errJson = await res.json();
+            errMsg = (errJson && errJson.error && errJson.error.message) || '';
+          } catch (e) {
+            errMsg = await res.text();
+          }
+          if (/websocket|bidiGenerateContent|not supported for generateContent/i.test(errMsg)) {
+            throw new Error('模型「' + model + '」不支援一般文字生成，請至設定改選 gemini-2.5-flash 或點「偵測可用模型」。');
+          }
+          throw new Error('Gemini API 錯誤 (' + res.status + ')：' + (errMsg || '請檢查 API Key 與模型名稱').slice(0, 140));
         }
         const data = await res.json();
         const text = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts

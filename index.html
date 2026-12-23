@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0d17">
+  <meta name="theme-color" id="metaThemeColor" content="#f5efe4">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="description" content="星諭塔羅 Astral Arcana — 手機優先的偉特塔羅占卜應用，支援問題範疇設定、多款經典牌陣、線上自動抽牌與實體自抽選牌深度分析。">
@@ -36,6 +36,15 @@
           </span>
         </button>
         <div class="header-actions">
+          <button type="button" class="icon-btn" id="quickThemeBtn" aria-label="切換介面配色主題" title="切換介面配色主題">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"/>
+              <path d="M12 3a6 6 0 0 0 0 18 9 9 0 0 0 0-18z" fill="currentColor" opacity="0.22"/>
+              <circle cx="9.5" cy="9.5" r="1.2" fill="currentColor"/>
+              <circle cx="14.5" cy="9.5" r="1.2" fill="currentColor"/>
+              <circle cx="12" cy="14.5" r="1.2" fill="currentColor"/>
+            </svg>
+          </button>
           <button type="button" class="icon-btn" id="openHistoryBtn" aria-label="占卜紀錄" title="占卜紀錄">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="9"/>
@@ -161,9 +170,33 @@
         <!-- Spread List -->
         <div class="panel-header standalone-header">
           <h3 class="panel-title">選擇塔羅牌陣</h3>
-          <span class="panel-hint">共 6 款牌陣</span>
+          <span class="panel-hint">共 7 款牌陣</span>
         </div>
         <div class="spread-list" id="spreadList"></div>
+
+        <!-- Conditional Freeform Spread Settings -->
+        <div class="card-panel" id="freeformOptionsPanel" hidden>
+          <div class="panel-header">
+            <h3 class="panel-title">自由牌陣張數設定</h3>
+            <span class="panel-hint" id="freeformTotalHint">共 4 張（3 主牌 ＋ 1 底牌）</span>
+          </div>
+          <div class="freeform-stepper-row">
+            <span class="freeform-label">主牌張數（1～12 張）</span>
+            <div class="count-stepper">
+              <button type="button" class="stepper-btn" id="freeMainDecBtn" aria-label="減少一張主牌">−</button>
+              <span class="stepper-val" id="freeMainCountVal">3</span>
+              <button type="button" class="stepper-btn" id="freeMainIncBtn" aria-label="增加一張主牌">＋</button>
+            </div>
+          </div>
+          <div class="preset-row" id="freePresetRow">
+            <button type="button" class="preset-pill" data-free-preset="1">1 主牌</button>
+            <button type="button" class="preset-pill is-active" data-free-preset="3">3 主牌</button>
+            <button type="button" class="preset-pill" data-free-preset="5">5 主牌</button>
+            <button type="button" class="preset-pill" data-free-preset="7">7 主牌</button>
+            <button type="button" class="preset-pill" data-free-preset="9">9 主牌</button>
+          </div>
+          <p class="freeform-note">☽ 系統會自動在最後保留 <strong>1 張底牌（隱藏基調）</strong>，進入抽牌頁後仍可隨時增減主牌張數。</p>
+        </div>
 
         <!-- Conditional Option A / B Inputs for Choice Spread -->
         <div class="card-panel" id="choiceOptionsPanel" hidden>
@@ -193,6 +226,18 @@
         <div class="inline-mode-bar">
           <span class="inline-mode-label" id="drawModeLabel">線上互動抽牌</span>
           <button type="button" class="ghost-pill-btn" id="switchDrawModeBtn">切換為實體自抽</button>
+        </div>
+
+        <!-- Live Freeform Card Count Bar (Step 3 only when freeform selected) -->
+        <div class="freeform-live-bar" id="freeformLiveBar" hidden>
+          <div class="freeform-live-info">
+            <span class="freeform-live-title">自由牌陣</span>
+            <span class="freeform-live-sub" id="freeformLiveSub">3 張主牌 ＋ 1 張底牌</span>
+          </div>
+          <div class="freeform-live-actions">
+            <button type="button" class="tool-chip" id="liveRemoveMainBtn">− 減主牌</button>
+            <button type="button" class="tool-chip tool-chip--soft-gold" id="liveAddMainBtn">＋ 加抽一張</button>
+          </div>
         </div>
 
         <!-- ===== MODE A: DIGITAL / AUTO DRAW STAGE ===== -->
@@ -369,6 +414,12 @@
       </div>
       <div class="sheet-body settings-body">
         <div class="settings-group">
+          <h4 class="settings-heading">介面配色主題</h4>
+          <p class="settings-note" style="margin-bottom:10px;">選擇最舒適柔和的視覺氛圍，也可隨時點右上角圓形色盤圖示快速切換。</p>
+          <div class="theme-grid" id="themePickerGrid" role="radiogroup" aria-label="介面配色主題"></div>
+        </div>
+
+        <div class="settings-group">
           <label class="toggle-row" for="settingSoundToggle">
             <span class="toggle-info">
               <span class="toggle-title">儀式音效（輕柔星鈴）</span>
@@ -402,8 +453,17 @@
           </div>
 
           <div class="input-group">
-            <label class="input-label" for="aiModelInput">模型名稱</label>
+            <div class="panel-header" style="margin-bottom:4px;">
+              <label class="input-label" for="aiModelInput">模型名稱</label>
+              <button type="button" class="ghost-pill-btn" id="detectModelsBtn" style="padding:3px 10px;font-size:11.5px;">偵測可用模型</button>
+            </div>
             <input type="text" id="aiModelInput" class="text-input" placeholder="gemini-2.5-flash">
+            <div class="preset-row" id="aiModelPresets" style="margin-top:6px;margin-bottom:0;">
+              <button type="button" class="preset-pill" data-model-preset="gemini-2.5-flash">gemini-2.5-flash</button>
+              <button type="button" class="preset-pill" data-model-preset="gemini-2.5-pro">gemini-2.5-pro</button>
+              <button type="button" class="preset-pill" data-model-preset="gemini-2.0-flash">gemini-2.0-flash</button>
+            </div>
+            <span class="toggle-desc" id="aiModelHint" style="margin-top:4px;">請使用支援文字生成的模型（含 <code>-live</code> 的模型僅支援即時語音 WebSocket，無法用於解牌）</span>
           </div>
 
           <div class="input-group">

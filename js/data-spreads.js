@@ -375,8 +375,92 @@
           meaning: '綜合上述所有力量交互作用後，事件最可能走向的最終格局。'
         }
       ]
+    },
+    {
+      id: 'freeform',
+      name: '自由牌陣（含底牌）',
+      subtitle: '任意張數主牌 ＋ 1 張底牌綜合解讀',
+      count: 4,
+      defaultMainCount: 3,
+      minMainCount: 1,
+      maxMainCount: 12,
+      isFreeform: true,
+      level: '自由',
+      duration: '自訂',
+      layoutType: 'freeform',
+      bestFor: ['general', 'love', 'career', 'finance', 'growth', 'social', 'decision'],
+      description: '不受固定牌位框架限制！自由決定抽取任意張數的主牌，外加 1 張「底牌」揭示潛在基調，系統將結合所有牌面綜合串聯解析。',
+      positions: [
+        {
+          index: 0,
+          title: '主牌 1',
+          shortTitle: '主牌 1',
+          role: 'free_main',
+          meaning: '自由牌陣的核心主牌之一，與其他主牌彼此呼應、共同呈現事件脈絡。'
+        },
+        {
+          index: 1,
+          title: '主牌 2',
+          shortTitle: '主牌 2',
+          role: 'free_main',
+          meaning: '自由牌陣的核心主牌之一，補充事件當下的關鍵動態與互動焦點。'
+        },
+        {
+          index: 2,
+          title: '主牌 3',
+          shortTitle: '主牌 3',
+          role: 'free_main',
+          meaning: '自由牌陣的核心主牌之一，延伸出局勢的後續演化或關鍵提醒。'
+        },
+        {
+          index: 3,
+          title: '底牌（隱藏基調）',
+          shortTitle: '底牌',
+          role: 'shadow_base',
+          isBottomCard: true,
+          meaning: '牌堆最底部的底牌，揭示貫穿整副牌的潛在底色、隱藏動機或核心主題。'
+        }
+      ]
     }
   ];
+
+  AT.getSpreadPositions = function (spread, options) {
+    if (!spread) return [];
+    if (!spread.isFreeform) return spread.positions;
+    const rawCount = options && typeof options.freeMainCount === 'number'
+      ? options.freeMainCount
+      : (spread.defaultMainCount || 3);
+    const mainCount = Math.max(spread.minMainCount || 1, Math.min(spread.maxMainCount || 12, Math.round(rawCount)));
+    const list = [];
+    for (let i = 0; i < mainCount; i++) {
+      let meaning = '自由牌陣的主牌之一，與其他主牌相互呼應，共同拼出事件全貌。';
+      if (mainCount === 1) {
+        meaning = '本次占卜的核心主牌，直接聚焦問題當下的主要能量與訊號。';
+      } else if (i === 0) {
+        meaning = '主牌群的起手能量，往往點出事件最先浮現的焦點、起點或核心狀態。';
+      } else if (i === mainCount - 1) {
+        meaning = '主牌群的收束與延伸走向，映照所有能量交互作用後的關鍵發展點。';
+      } else {
+        meaning = '主牌群的中段脈絡，揭示影響局勢演變的關鍵細節、互動或變數。';
+      }
+      list.push({
+        index: i,
+        title: '主牌 ' + (i + 1),
+        shortTitle: '主牌 ' + (i + 1),
+        role: 'free_main',
+        meaning: meaning
+      });
+    }
+    list.push({
+      index: mainCount,
+      title: '底牌（隱藏基調）',
+      shortTitle: '底牌',
+      role: 'shadow_base',
+      isBottomCard: true,
+      meaning: '牌堆最底部的底牌，揭示貫穿所有主牌的深層底色、潛意識驅動力或未說破的核心背景。'
+    });
+    return list;
+  };
 
   AT.ELEMENTS = {
     fire: {
