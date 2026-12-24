@@ -675,7 +675,7 @@
         throw new Error('請先於右上角「設定」填入 API Key。');
       }
       const prompt = this.formatAIPrompt(reading);
-      const apiKey = settings.aiApiKey.trim();
+      const apiKey = settings.aiApiKey.replace(/\s+/g, '');
 
       if (settings.aiProvider === 'gemini') {
         const rawModel = (settings.aiModel || 'gemini-2.5-flash').trim();

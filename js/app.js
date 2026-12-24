@@ -1776,7 +1776,8 @@
       });
     });
     $('detectModelsBtn').addEventListener('click', async function () {
-      const key = $('aiApiKeyInput').value.trim();
+      const key = $('aiApiKeyInput').value.replace(/\s+/g, '');
+      $('aiApiKeyInput').value = key;
       if (!key) {
         showToast('請先在下方填入 Gemini API Key，再點偵測');
         $('aiApiKeyInput').focus();
@@ -1787,7 +1788,14 @@
       btn.textContent = '偵測中…';
       try {
         const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
-        if (!res.ok) throw new Error('API Key 驗證失敗 (' + res.status + ')');
+        if (!res.ok) {
+          let detail = '';
+          try {
+            const errJson = await res.json();
+            detail = (errJson && errJson.error && errJson.error.message) || '';
+          } catch (e) {}
+          throw new Error('驗證失敗 (' + res.status + ')' + (detail ? '：' + detail.slice(0, 120) : '，請檢查 API Key 是否有效'));
+        }
         const data = await res.json();
         const valid = (data.models || [])
           .filter(function (m) {
@@ -1820,7 +1828,7 @@
         aiProvider: $('aiProviderSelect').value,
         aiEndpoint: $('aiEndpointInput').value.trim() || 'https://api.openai.com/v1/chat/completions',
         aiModel: $('aiModelInput').value.trim() || ($('aiProviderSelect').value === 'openai' ? 'gpt-4o-mini' : 'gemini-2.5-flash'),
-        aiApiKey: $('aiApiKeyInput').value.trim()
+        aiApiKey: $('aiApiKeyInput').value.replace(/\s+/g, '')
       });
       closeSettingsSheet();
       if (state.step === 4 && state.currentReading) {
