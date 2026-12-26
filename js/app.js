@@ -1277,6 +1277,8 @@
 
   function openHistorySheet() {
     const list = AT.Storage.getHistory();
+    const importBtn = $('importLocalBtn');
+    if (importBtn) importBtn.hidden = !AT.Storage.getUser() || AT.Storage.getLocalHistory().length === 0;
     $('clearHistoryBtn').hidden = list.length === 0;
     const body = $('historyBody');
 
@@ -1429,7 +1431,49 @@
   }
 
   // ==================== Event Wiring ====================
+  function refreshAccountUI() {
+    const user = AT.Storage.getUser();
+    const btn = $('accountBtn');
+    if (btn) { btn.textContent = user ? '帳戶 ✓' : '帳戶'; btn.setAttribute('aria-label', user ? '帳戶，已登入' : '帳戶登入'); btn.setAttribute('title', user ? '帳戶，已登入' : '帳戶登入'); }
+    $('accountStatusText').textContent = user ? ('已登入：' + user.email + '。塔羅紀錄會保存至你的私人雲端。') : '登入後可將塔羅紀錄保存至雲端，並與其他玄應工具共用登入狀態。';
+    $('signOutBtn').hidden = !user;
+    $('emailSignInBtn').hidden = Boolean(user); $('emailSignUpBtn').hidden = Boolean(user); $('googleSignInBtn').hidden = Boolean(user);
+    $('accountEmail').hidden = Boolean(user); $('accountPassword').hidden = Boolean(user);
+    updateHistoryBadge();
+  }
+  async function initAccount() {
+    try {
+      if (!global.supabase || !global.supabase.createClient) throw new Error('Supabase SDK 未能載入');
+      const sb = global.supabase.createClient('https://onwdgvtfcduxbwkykqzg.supabase.co','sb_publishable_JHFxydmKtJxEvQZsUiLbiA_v1ndPJb-',{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+      await AT.Storage.initCloud(sb); refreshAccountUI();
+      document.addEventListener('tarot-cloud-ready',function(){refreshAccountUI();});
+      document.addEventListener('tarot-cloud-error',function(e){showToast('雲端保存失敗：'+(e.detail||'請稍後重試'));});
+    } catch(e) { console.error('Supabase initialization failed',e); showToast('雲端帳戶暫時未能連線；本機紀錄仍可使用'); }
+  }
+  async function accountAction(action) {
+    const sb=AT.Storage.getClient(); if(!sb){showToast('Supabase 尚未連線');return;}
+    const email=$('accountEmail').value.trim(), password=$('accountPassword').value;
+    try {
+      if(action==='signin'){const r=await sb.auth.signInWithPassword({email,password});if(r.error)throw r.error;}
+      if(action==='signup'){const r=await sb.auth.signUp({email,password});if(r.error)throw r.error;showToast('註冊請求已提交；如需驗證請查看 Email');}
+      if(action==='google'){const r=await sb.auth.signInWithOAuth({provider:'google',options:{redirectTo:global.location.href}});if(r.error)throw r.error;return;}
+      if(action==='signout'){const r=await sb.auth.signOut();if(r.error)throw r.error;}
+      await AT.Storage.refreshCloud(); refreshAccountUI(); openHistorySheet();
+      if(action==='signin') showToast('登入成功，已載入你的雲端塔羅紀錄');
+      if(action==='signout') showToast('已登出；本機紀錄仍保留在此裝置');
+    } catch(e){showToast(e.message||'帳戶操作失敗');}
+  }
+
   function bindEvents() {
+    $('accountBtn').addEventListener('click', function(){ refreshAccountUI(); $('accountBackdrop').hidden=false; });
+    $('closeAccountBtn').addEventListener('click', function(){ $('accountBackdrop').hidden=true; });
+    $('accountBackdrop').addEventListener('click', function(e){ if(e.target===$('accountBackdrop')) $('accountBackdrop').hidden=true; });
+    $('emailSignInBtn').addEventListener('click', function(){accountAction('signin');});
+    $('emailSignUpBtn').addEventListener('click', function(){accountAction('signup');});
+    $('googleSignInBtn').addEventListener('click', function(){accountAction('google');});
+    $('signOutBtn').addEventListener('click', function(){accountAction('signout');});
+    $('importLocalBtn').addEventListener('click', async function(){ if(!AT.Storage.getUser())return; if(!global.confirm('將本機尚未匯入的塔羅紀錄複製到目前登入帳戶的雲端？原本本機紀錄會保留。'))return; try{const n=await AT.Storage.importLocalToCloud();updateHistoryBadge();openHistorySheet();showToast('已匯入 '+n+' 筆本機紀錄');}catch(e){showToast('匯入失敗：'+(e.message||'請重試'));}});
+
     // Brand home button
     $('brandHomeBtn').addEventListener('click', function () {
       goToStep(1);
@@ -1879,6 +1923,7 @@
     renderStep1();
     updateQuestionMeta();
     updateFooter();
+    initAccount();
   }
 
   if (document.readyState === 'loading') {

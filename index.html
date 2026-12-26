@@ -71,6 +71,7 @@
             </svg>
             <span class="icon-badge" id="historyCountBadge" hidden>0</span>
           </button>
+          <button type="button" class="icon-btn" id="accountBtn" aria-label="帳戶登入" title="帳戶登入">帳戶</button>
           <button type="button" class="icon-btn" id="openSettingsBtn" aria-label="設定" title="設定">
             <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="3"/>
@@ -412,11 +413,30 @@
           <h3 class="sheet-title" id="historySheetTitle">占卜紀錄</h3>
         </div>
         <div class="sheet-header-right">
+          <button type="button" class="secondary-btn" id="importLocalBtn" hidden>匯入本機紀錄</button>
           <button type="button" class="text-danger-btn" id="clearHistoryBtn" hidden>清空全部</button>
           <button type="button" class="close-btn" id="closeHistoryBtn" aria-label="關閉紀錄">✕</button>
         </div>
       </div>
       <div class="sheet-body" id="historyBody"></div>
+    </div>
+  </div>
+
+  <!-- ==================== ACCOUNT SHEET ==================== -->
+  <div class="sheet-backdrop" id="accountBackdrop" hidden>
+    <div class="bottom-sheet" role="dialog" aria-modal="true" aria-labelledby="accountSheetTitle">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <div class="sheet-header"><div><h3 class="sheet-title" id="accountSheetTitle">玄應帳戶</h3></div><button type="button" class="close-btn" id="closeAccountBtn" aria-label="關閉帳戶">✕</button></div>
+      <div class="sheet-body" style="display:grid;gap:12px;">
+        <p id="accountStatusText">登入後可將塔羅紀錄保存至雲端，並與其他玄應工具共用登入狀態。</p>
+        <label class="input-label" for="accountEmail">Email</label><input class="text-input" id="accountEmail" type="email" autocomplete="email" placeholder="你的 Email">
+        <label class="input-label" for="accountPassword">密碼</label><input class="text-input" id="accountPassword" type="password" autocomplete="current-password" placeholder="密碼">
+        <button type="button" class="secondary-btn full-width" id="emailSignInBtn">登入</button>
+        <button type="button" class="secondary-btn full-width" id="emailSignUpBtn">建立帳戶</button>
+        <button type="button" class="secondary-btn full-width" id="googleSignInBtn">使用 Google 登入</button>
+        <button type="button" class="text-danger-btn" id="signOutBtn" hidden>登出</button>
+        <p class="toggle-desc">未登入時，紀錄只會保存在目前裝置。本機紀錄不會自動上傳。</p>
+      </div>
     </div>
   </div>
 
@@ -500,6 +520,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
   <!-- Scripts (Classic order for zero-build file:// & HTTP compatibility) -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script defer src="./js/data-spreads.js"></script>
   <script defer src="./js/data-cards-major.js"></script>
   <script defer src="./js/data-cards-minor.js"></script>
